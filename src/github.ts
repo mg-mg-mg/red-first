@@ -9,6 +9,8 @@ export type Change = { status: string; file: string };
 
 /** Fixed search path for the git process (no user-writable directories). */
 export const GIT_PATH = "/usr/local/bin:/usr/bin:/bin";
+/** Absolute git binary; never resolved through PATH. */
+export const GIT_BIN = "/usr/bin/git";
 
 /** A disposable checkout of the target repository, driven through the git CLI. */
 export function checkout(dir: string, origin: string, token = "") {
@@ -23,7 +25,7 @@ export function checkout(dir: string, origin: string, token = "") {
           }
         : {};
     return execFileSync(
-      "git",
+      GIT_BIN,
       [
         "-c",
         "core.hooksPath=/dev/null",
@@ -37,7 +39,7 @@ export function checkout(dir: string, origin: string, token = "") {
         cwd: dir,
         encoding: "utf8",
         stdio: "pipe",
-        env: { PATH: GIT_PATH, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", ...auth },
+        env: { PATH: "/usr/local/bin:/usr/bin:/bin", GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", ...auth },
       },
     ).trimEnd();
   }
