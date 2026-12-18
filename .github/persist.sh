@@ -28,7 +28,7 @@ fi
 
 # Push when there is a new commit, and also when an earlier commit never reached origin
 # (for example the previous push failed after the commit was created).
-if [ -n "$(git log --oneline origin/main..HEAD 2>/dev/null)" ]; then
+if [[ -n "$(git log --oneline origin/main..HEAD 2>/dev/null)" ]]; then
   if ! push_main; then
     echo "persist: push failed" >&2
     exit 1
