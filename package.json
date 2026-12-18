@@ -1,0 +1,29 @@
+{
+  "name": "red-first",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Red-First — No red, no repair. Omega agent crew that proves a SonarQube issue with a failing test before Tirion fixes it; merges only after SonarQube passes.",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test tests/verify.test.ts tests/state.test.ts tests/workflow.test.ts",
+    "test:crash": "node --import tsx tests/crash.test.ts",
+    "shift": "node --import tsx src/cli.ts shift",
+    "report": "node --import tsx src/cli.ts report",
+    "verify-run": "node --import tsx src/cli.ts verify-run"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.5.0",
+    "@future-agi/omega-sdk": "1.5.0",
+    "@future-agi/omega-memory": "1.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,0 +1,16 @@
+# Tirion provider profile for the headless Night Shift runner.
+# No secrets live in this file: the key is read from the environment variable MODEL_API_KEY.
+
+[provider_profiles.subq]
+service = "openai_compatible"
+authentication = { primary = { source = "environment", name = "MODEL_API_KEY" } }
+base_url = "https://api.subq.ai/v1"
+wire_api = "chat"
+default_build_base_model = "subq-savant-1.4"
+
+[model_profiles.night]
+provider_profile = "subq"
+base_model = "subq-savant-1.4"
+
+[roles]
+build = "night"

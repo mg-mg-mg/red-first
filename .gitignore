@@ -7,3 +7,7 @@ dist/
 runs/private/
 coverage/
 *.log.tmp
+
+.target/
+.scratch-*/
+*.json.tmp
