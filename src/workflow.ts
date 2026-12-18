@@ -204,7 +204,7 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
         requireFact(/^[a-f0-9]{40}$/.test(base), "Cannot pin target main");
         p.target.ensureBranch(c.branch, base);
         const baseline = await p.runSuite(p.target.dir, testCmd);
-        requireFact(baseline.exit === 0 && baseline.fail === 0, "Baseline test suite is not green");
+        requireFact(baseline.exit === 0 && baseline.fail === 0 && baseline.pass > 0, "Baseline test suite is not green");
         c.evidence.base_sha = base;
         c.evidence.timestamps["prepared"] = now();
         c.phase = "prepared";
@@ -243,6 +243,10 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
           c.evidence.test_sha256 = hash(p.target.bytes(c.evidence.test_path));
           const commit = p.target.commitAll("red-first(" + c.issue_key + "): add failing regression test");
           c.test_commit = commit;
+          const base = c.evidence.base_sha;
+          requireFact(base !== null, "Base revision missing before committing the test");
+          const added = p.target.changed(base, commit);
+          requireFact(added.length === 1 && added[0]?.file === c.evidence.test_path && added[0]?.status === "A", "The test commit must add exactly the regression test file");
           requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Test bytes on disk differ from the hashed test");
           // Push the branch as soon as it exists so a worker restarted after a crash can restore it.
           p.target.push(c.branch, commit);
@@ -347,6 +351,7 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
           requireFact(s.active_case !== null, "No active case");
           const c = s.active_case;
           if (c === null || c.evidence.test_path === null || c.intent === undefined) throw new Refusal("Nothing to verify");
+          requireFact(p.target.head() === c.evidence.fix_sha, "Target HEAD is not the recorded fix commit");
           requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Frozen test hash changed before GREEN check");
           const focused = await p.runFocused(p.target.dir, c.evidence.test_path);
           const t = focused.tests[0];
@@ -357,6 +362,8 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
           requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Frozen test hash changed during GREEN check");
           const suite = await p.runSuite(p.target.dir, testCmd);
           requireFact(suite.exit === 0 && suite.fail === 0 && suite.pass > 0, "Full test suite is not green after repair");
+          requireFact(p.target.head() === c.evidence.fix_sha, "Target HEAD changed during GREEN check");
+          requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Frozen test hash changed after the suite run");
           p.target.clean();
           c.evidence.green_exit_code = focused.exit;
           c.evidence.suite_result = { command: testCmd, exit: suite.exit, pass: suite.pass, fail: suite.fail };

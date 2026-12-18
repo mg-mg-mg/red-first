@@ -120,22 +120,33 @@ async function pickup(s: State, ports: Ports): Promise<void> {
 async function pollGate(s: State, ports: Ports): Promise<void> {
   const c = s.active_case;
   if (c === null || c.evidence.pr_number === null || c.evidence.head_sha === null) return;
-  const now = ports.clock();
-  const deadline = s.gate_deadline !== null ? Date.parse(s.gate_deadline) : now.getTime() + 45 * 60_000;
-  if (now.getTime() > deadline) {
-    record(s, "gate_checked", { pr_number: c.evidence.pr_number, outcome: "timeout" }, true);
-    closeActiveCase(s, "BLOCKED", "SonarQube gate did not pass before the gate deadline");
-    return;
-  }
+  const deadline = s.gate_deadline !== null ? Date.parse(s.gate_deadline) : ports.clock().getTime() + 45 * 60_000;
   const pr = await ports.github.head(c);
   const check = await ports.github.check(pr.head_sha);
   const gate = await ports.sonar.gate(pr.pr_number);
+  const now = ports.clock();
   const record_ = { pr_number: pr.pr_number, head_sha: pr.head_sha, check: check.check ?? "missing", gate: gate ?? "missing", check_url: check.url ?? "" };
-  if (pr.head_sha === c.evidence.head_sha && check.check === "success" && gate === "OK") {
+  if (pr.merged !== null) {
+    // A merge landed before this tick (for example a crash right after the merge): reconcile, never re-merge.
+    c.evidence.merged_sha = pr.merged;
+    c.evidence.timestamps["merged"] = now.toISOString();
+    c.phase = "confirm";
+    s.phase = "confirm";
+    record(s, "merged", { ...record_, merged_sha: pr.merged, reconciled: true }, true);
+    await confirmCase(s, ports);
+    return;
+  }
+  const success = pr.head_sha === c.evidence.head_sha && check.check === "success" && gate === "OK";
+  if (success && now.getTime() <= deadline && pr.base_sha === c.evidence.base_sha) {
     c.evidence.gate_status = { status: "OK", check: "success", url: check.url, sha: pr.head_sha };
     c.evidence.timestamps["gate_checked"] = now.toISOString();
     record(s, "gate_checked", { ...record_, outcome: "passed" }, true);
     await mergeCase(s, ports);
+    return;
+  }
+  if (now.getTime() > deadline) {
+    record(s, "gate_checked", { ...record_, outcome: "timeout" }, true);
+    closeActiveCase(s, "BLOCKED", "SonarQube gate did not pass before the gate deadline");
     return;
   }
   const failing = check.check !== null && ["failure", "cancelled", "timed_out", "action_required", "startup_failure"].includes(check.check);
@@ -154,6 +165,7 @@ async function mergeCase(s: State, ports: Ports): Promise<void> {
   requireFact(gated(c.evidence), "Gate evidence is incomplete; refusing to merge");
   const pr = await ports.github.head(c);
   requireFact(pr.head_sha === c.evidence.head_sha, "PR head moved since the gate passed");
+  requireFact(pr.base_sha === c.evidence.base_sha, "PR base moved since the test was written");
   if (pr.merged !== null) {
     c.evidence.merged_sha = pr.merged;
   } else {
@@ -183,12 +195,18 @@ async function confirmCase(s: State, ports: Ports): Promise<void> {
     return;
   }
   const status = await ports.sonar.issue(c.issue_key);
+  if (status === null) {
+    // Issue not returned (delete index lag): keep waiting until the shift cutoff, then PENDING_VERIFICATION.
+    s.next_poll_at = new Date(ports.clock().getTime() + 60_000).toISOString();
+    record(s, "main_check", { fresh: true, merged_sha: merged, status: "missing" }, true);
+    return;
+  }
   c.evidence.analysis_url = analysis.url;
   c.evidence.post_merge_issue_status = status;
   if (status === "RESOLVED" || status === "CLOSED") {
     closeActiveCase(s, "VERIFIED", "Frozen test red on base, green on fix; SonarQube gate passed; issue " + status + " on main");
   } else {
-    closeActiveCase(s, "BLOCKED", "Issue status is " + String(status) + " after a fresh main analysis — needs human review");
+    closeActiveCase(s, "BLOCKED", "Issue status is " + status + " after a fresh main analysis — needs human review");
   }
 }
 

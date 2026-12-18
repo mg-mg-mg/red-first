@@ -4,26 +4,35 @@
 # and once at the end of every tick. Never commits anything outside state/ and runs/.
 set -euo pipefail
 
+push_main() {
+  local attempt
+  for attempt in 1 2 3; do
+    if git push -q origin HEAD:main; then
+      return 0
+    fi
+    git fetch -q origin main
+    if ! git rebase -q origin/main; then
+      git rebase --abort || true
+      return 1
+    fi
+  done
+  return 1
+}
+
 git add state runs
 
-if git diff --cached --quiet; then
-  exit 0
+if ! git diff --cached --quiet; then
+  git -c user.name="red-first-bot" -c user.email="github-actions[bot]@users.noreply.github.com" \
+    commit -q -m "state: shift evidence $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 fi
 
-git -c user.name="red-first-bot" -c user.email="github-actions[bot]@users.noreply.github.com" \
-  commit -q -m "state: shift evidence $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-
-for attempt in 1 2 3; do
-  if git push -q origin HEAD:main; then
-    exit 0
-  fi
-  git fetch -q origin main
-  if ! git rebase -q origin/main; then
-    git rebase --abort || true
-    echo "persist: rebase conflict, leaving state to the next tick" >&2
+# Push when there is a new commit, and also when an earlier commit never reached origin
+# (for example the previous push failed after the commit was created).
+if [ -n "$(git log --oneline origin/main..HEAD 2>/dev/null)" ]; then
+  if ! push_main; then
+    echo "persist: push failed" >&2
     exit 1
   fi
-done
+fi
 
-echo "persist: push failed after 3 attempts" >&2
-exit 1
+exit 0

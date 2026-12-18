@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { resolve } from "node:path";
 import { id, type Case } from "./state.js";
 import { Refusal, requireFact } from "./verify.js";
 
@@ -45,13 +46,14 @@ export async function runTirion(dir: string, prompt: string, seconds: number): P
     ...(process.env["RED_FIRST_TEST_MODE"] !== undefined ? { RED_FIRST_TEST_MODE: process.env["RED_FIRST_TEST_MODE"] } : {}),
     ...(process.env["RED_FIRST_FIXTURE_DIR"] !== undefined ? { RED_FIRST_FIXTURE_DIR: process.env["RED_FIRST_FIXTURE_DIR"] } : {}),
   };
+  const cwd = resolve(dir);
   const child = spawn(
     process.env["TIRION_CMD"] ?? "tirion",
     [
       "--prompt",
       prompt,
       "--cd",
-      dir,
+      cwd,
       "--format",
       "result-json",
       "--timeout",
@@ -59,7 +61,7 @@ export async function runTirion(dir: string, prompt: string, seconds: number): P
       "--prompt-permission-mode",
       "fail-on-ask",
     ],
-    { cwd: dir, env, stdio: ["ignore", "pipe", "ignore"], timeout: seconds * 1000, killSignal: "SIGKILL" },
+    { cwd, env, stdio: ["ignore", "pipe", "ignore"], timeout: seconds * 1000, killSignal: "SIGKILL" },
   );
   let out = "";
   child.stdout.setEncoding("utf8");
