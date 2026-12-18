@@ -19,6 +19,46 @@ function scalar(raw: string): unknown {
   return t;
 }
 
+/** Read the two-space-indented YAML diagnostic block that starts after a result line. */
+function readBlock(lines: string[], from: number): { fields: Record<string, string>; next: number } {
+  const fields: Record<string, string> = {};
+  let key = "";
+  let j = from;
+  while (j < lines.length) {
+    const body = lines[j] ?? "";
+    if (body === "  ...") {
+      j += 1;
+      break;
+    }
+    if (body.startsWith("    ") && key !== "") {
+      fields[key] = (fields[key] ?? "") + body.slice(4) + "\n";
+      j += 1;
+      continue;
+    }
+    const m = /^ {2}([\w-]+): ?(.*)$/.exec(body);
+    if (m !== null) {
+      key = m[1] ?? "";
+      const value = m[2] ?? "";
+      fields[key] = value === "|-" || value === "|" ? "" : value;
+    }
+    j += 1;
+  }
+  return { fields, next: j };
+}
+
+function applyFields(result: Result, fields: Record<string, string>): void {
+  const codeVal = fields["code"] === undefined ? "" : String(scalar(fields["code"]));
+  if (codeVal !== "" && codeVal !== "ERR_TEST_FAILURE") result.code = codeVal;
+  const operator = fields["operator"];
+  if (operator !== undefined) result.operator = String(scalar(operator));
+  if (fields["expected"] !== undefined) result.expected = scalar(fields["expected"]);
+  if (fields["actual"] !== undefined) result.actual = scalar(fields["actual"]);
+  if (fields["stack"] !== undefined) {
+    const first = fields["stack"].split("\n").find((l) => l.trim().length > 0);
+    if (first !== undefined) result.frame = first.trim();
+  }
+}
+
 /** Parse the stdout of `node --test` (TAP reporter). */
 export function parseTap(stdout: string): TapSummary {
   const lines = stdout.split(/\r?\n/);
@@ -26,52 +66,39 @@ export function parseTap(stdout: string): TapSummary {
   let total = 0;
   let pass = 0;
   let fail = 0;
-  for (let i = 0; i < lines.length; i++) {
+  let i = 0;
+  while (i < lines.length) {
     const line = lines[i] ?? "";
     const footer = /^# (tests|pass|fail|cancelled|skipped) (\d+)$/.exec(line);
-    if (footer) {
+    if (footer !== null) {
       const n = Number(footer[2]);
       if (footer[1] === "tests") total = n;
       else if (footer[1] === "pass") pass = n;
       else if (footer[1] === "fail") fail = n;
+      i += 1;
       continue;
     }
-    const top = /^(not )?ok \d+ - (.+?)(?: # (SKIP|TODO)\b.*)?$/.exec(line);
-    if (!top) continue;
-    const result: Result = { name: (top[2] ?? "").replace(/\s+#.*$/, "").trim(), pass: top[1] === undefined };
-    if (top[3] === "SKIP" || top[3] === "TODO") result.skipped = true;
-    // The YAML diagnostic block that follows at a two-space indent.
-    if ((lines[i + 1] ?? "") === "  ---") {
-      const fields: Record<string, string> = {};
-      let key = "";
-      for (let j = i + 2; j < lines.length; j++) {
-        const body = lines[j] ?? "";
-        if (body === "  ...") {
-          i = j;
-          break;
-        }
-        if (body.startsWith("    ") && key !== "") {
-          fields[key] = (fields[key] ?? "") + body.slice(4) + "\n";
-          continue;
-        }
-        const m = /^  ([\w-]+): ?(.*)$/.exec(body);
-        if (!m) continue;
-        key = m[1] ?? "";
-        const value = m[2] ?? "";
-        fields[key] = value === "|-" || value === "|" ? "" : value;
+    const top = /^(not )?ok \d+ - (.*)$/.exec(line);
+    if (top !== null) {
+      let name = top[2] ?? "";
+      let skipped = false;
+      const directive = / # (SKIP|TODO)(?: |$)/.exec(name);
+      if (directive?.index !== undefined) {
+        skipped = true;
+        name = name.slice(0, directive.index);
       }
-      const codeVal = fields["code"] === undefined ? "" : String(scalar(fields["code"]));
-      if (codeVal !== "" && codeVal !== "ERR_TEST_FAILURE") result.code = codeVal;
-      const operator = fields["operator"];
-      if (operator !== undefined) result.operator = String(scalar(operator));
-      if (fields["expected"] !== undefined) result.expected = scalar(fields["expected"]);
-      if (fields["actual"] !== undefined) result.actual = scalar(fields["actual"]);
-      if (fields["stack"] !== undefined) {
-        const first = fields["stack"].split("\n").find((l) => l.trim().length > 0);
-        if (first !== undefined) result.frame = first.trim();
+      const result: Result = { name: name.trim(), pass: top[1] === undefined };
+      if (skipped) result.skipped = true;
+      i += 1;
+      if ((lines[i] ?? "") === "  ---") {
+        const block = readBlock(lines, i + 1);
+        applyFields(result, block.fields);
+        i = block.next;
       }
+      tests.push(result);
+      continue;
     }
-    tests.push(result);
+    i += 1;
   }
   if (total === 0) total = tests.length;
   if (pass === 0 && fail === 0) {

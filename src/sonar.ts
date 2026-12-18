@@ -20,7 +20,7 @@ type SonarIssue = {
   status: string;
 };
 
-const SOURCE_FILE = /^[\w/-]+(?:[.-][\w-]+)*\.(?:m?js|cjs)$/;
+const SOURCE_FILE = /^[\w./-]+\.(?:cjs|mjs|js)$/;
 const NOT_SOURCE = /(^|\/)(tests?|node_modules|__tests__|dist|config|coverage|vendor)(\/|$)|\.(test|spec|config)\./i;
 
 export function sonar(project: string, request: typeof fetch = fetch) {

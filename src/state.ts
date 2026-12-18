@@ -142,7 +142,11 @@ export function record(s: State, event: string, fields: Record<string, unknown> 
 /** Called inside GitHub Actions to push durable state and evidence after a boundary. */
 export function persist(): void {
   try {
-    execFileSync("bash", [".github/persist.sh"], { stdio: "ignore", timeout: 60_000 });
+    execFileSync("bash", [".github/persist.sh"], {
+      stdio: "ignore",
+      timeout: 60_000,
+      env: { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: process.env["HOME"] ?? "/tmp" },
+    });
   } catch {
     // Persistence is retried at the end of the tick; a failure here must not stop the shift.
   }

@@ -45,7 +45,7 @@ function writeTest(body) {
 function applyFix() {
   const path = join(dir, "src", "sort.js");
   const src = readFileSync(path, "utf8");
-  writeFileSync(path, src.replace("[...xs].sort()", "[...xs].sort((a, b) => a - b)"));
+  writeFileSync(path, src.replace(/return \[\.\.\.xs\]\.sort\(.*\);/, "return [...xs].sort((a, b) => a - b);"));
 }
 
 if (mode === "hang-fix" && isRepair) {

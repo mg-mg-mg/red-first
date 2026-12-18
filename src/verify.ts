@@ -20,7 +20,12 @@ export function safePath(p: string): boolean {
 /** The changed files must be exactly the allowlist (sorted equality), all safe paths. */
 export function checkPaths(changed: string[], allowed: string[]): void {
   requireFact(
-    changed.length > 0 && changed.every(safePath) && isDeepStrictEqual([...changed].sort(), [...allowed].sort()),
+    changed.length > 0 &&
+      changed.every(safePath) &&
+      isDeepStrictEqual(
+        [...changed].sort((a, b) => a.localeCompare(b)),
+        [...allowed].sort((a, b) => a.localeCompare(b)),
+      ),
     "Unexpected file changes",
   );
 }

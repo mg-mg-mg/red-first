@@ -7,6 +7,9 @@ import type { Case } from "./state.js";
 
 export type Change = { status: string; file: string };
 
+/** Fixed search path for the git process (no user-writable directories). */
+export const GIT_PATH = "/usr/local/bin:/usr/bin:/bin";
+
 /** A disposable checkout of the target repository, driven through the git CLI. */
 export function checkout(dir: string, origin: string, token = "") {
   mkdirSync(dir, { recursive: true });
@@ -34,7 +37,7 @@ export function checkout(dir: string, origin: string, token = "") {
         cwd: dir,
         encoding: "utf8",
         stdio: "pipe",
-        env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin", GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", ...auth },
+        env: { PATH: GIT_PATH, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", ...auth },
       },
     ).trimEnd();
   }
