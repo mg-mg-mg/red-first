@@ -240,14 +240,14 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
           const changes = p.target.changes();
           requireFact(changes.length === 1 && changes[0]?.file === c.evidence.test_path, "Tirion changed files outside the new regression test");
           requireFact(p.target.exists(c.evidence.test_path), "Regression test file was not created");
-          const bytes = p.target.read(c.evidence.test_path);
-          c.evidence.test_sha256 = hash(bytes);
+          c.evidence.test_sha256 = hash(p.target.bytes(c.evidence.test_path));
           const commit = p.target.commitAll("red-first(" + c.issue_key + "): add failing regression test");
           c.test_commit = commit;
+          requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Test bytes on disk differ from the hashed test");
+          // Push the branch as soon as it exists so a worker restarted after a crash can restore it.
+          p.target.push(c.branch, commit);
           c.evidence.timestamps["test_written"] = now();
           c.phase = "test_written";
-          record(s, "tirion_completed", { node_id: "write_test", session_id: session.session_id, test_sha256: c.evidence.test_sha256, commit }, true);
-          requireFact(c.evidence.test_sha256 === hash(bytes), "Test bytes changed while committing");
           const result = { test_commit: commit, test_sha256: c.evidence.test_sha256, session_id: session.session_id };
           op.done(result);
           return result;
@@ -267,7 +267,7 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
           if (c === null || c.intent === undefined || c.evidence.test_path === null) throw new Refusal("No regression test to check");
           const testPath = c.evidence.test_path;
           const run = await p.runFocused(p.target.dir, testPath);
-          requireFact(hash(p.target.read(testPath)) === c.evidence.test_sha256, "Test file changed during RED run");
+          requireFact(hash(p.target.bytes(testPath)) === c.evidence.test_sha256, "Test file changed during RED run");
           const kind = classifyRed(run.exit, run.tests, c.intent, testPath);
           const first = run.tests[0];
           if (kind === "SKIPPED") {
@@ -315,7 +315,7 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
           if (!c.evidence.tirion_session_ids.includes(session.session_id)) c.evidence.tirion_session_ids.push(session.session_id);
           const changes = p.target.changes();
           requireFact(changes.length === 1 && changes[0]?.file === c.file && changes[0]?.status === "M", "Tirion changed files outside the allowed source file");
-          requireFact(hash(p.target.read(c.evidence.test_path)) === c.evidence.test_sha256, "Tirion modified the frozen regression test");
+          requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Tirion modified the frozen regression test");
           const fixSha = p.target.commitAll("red-first(" + c.issue_key + "): fix " + c.rule + " in " + c.file);
           const diff = p.target.changed(c.evidence.base_sha, fixSha);
           checkPaths(
@@ -327,9 +327,9 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
             "Unexpected diff shape between base and fix",
           );
           c.evidence.fix_sha = fixSha;
+          p.target.push(c.branch, fixSha);
           c.evidence.timestamps["fix_committed"] = now();
           c.phase = "fix_committed";
-          record(s, "tirion_completed", { node_id: "write_fix", session_id: session.session_id, fix_sha: fixSha }, true);
           const result = { fix_sha: fixSha, session_id: session.session_id };
           op.done(result);
           return result;
@@ -347,11 +347,14 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
           requireFact(s.active_case !== null, "No active case");
           const c = s.active_case;
           if (c === null || c.evidence.test_path === null || c.intent === undefined) throw new Refusal("Nothing to verify");
-          requireFact(hash(p.target.read(c.evidence.test_path)) === c.evidence.test_sha256, "Frozen test hash changed before GREEN check");
+          requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Frozen test hash changed before GREEN check");
           const focused = await p.runFocused(p.target.dir, c.evidence.test_path);
           const t = focused.tests[0];
-          requireFact(focused.exit === 0 && focused.tests.length === 1 && t !== undefined && t.pass && t.name === c.intent.name, "Regression test did not pass after repair");
-          requireFact(hash(p.target.read(c.evidence.test_path)) === c.evidence.test_sha256, "Frozen test hash changed during GREEN check");
+          requireFact(
+            focused.exit === 0 && focused.tests.length === 1 && t !== undefined && t.pass && t.skipped !== true && t.name === c.intent.name,
+            "Regression test did not pass after repair",
+          );
+          requireFact(hash(p.target.bytes(c.evidence.test_path)) === c.evidence.test_sha256, "Frozen test hash changed during GREEN check");
           const suite = await p.runSuite(p.target.dir, testCmd);
           requireFact(suite.exit === 0 && suite.fail === 0 && suite.pass > 0, "Full test suite is not green after repair");
           p.target.clean();

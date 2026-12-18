@@ -110,8 +110,25 @@ export function load(run: string): State {
   const s = JSON.parse(read(statePath(run))) as State;
   requireFact(s.run_id === run && Number.isSafeInteger(s.seq), "State identity mismatch");
   if (s.active_case !== null) id(s.active_case.issue_key);
-  const last = rows(run).at(-1);
+  const log = rows(run);
+  const savedSeq = s.seq;
+  const last = log.at(-1);
   if (last !== undefined) s.seq = Math.max(last.seq, s.seq);
+  // Reconcile a crash between the log append and the state save in closeActiveCase:
+  // the receipt was already written, so finish the closure from it.
+  const active = s.active_case;
+  if (active !== null) {
+    const closed = log.find((r) => r.seq > savedSeq && r.event === "case_closed" && r["issue_key"] === active.issue_key);
+    const path = receiptPath(active.issue_key);
+    if (closed !== undefined && existsSync(path)) {
+      const receipt = JSON.parse(read(path)) as Receipt;
+      if (!s.closed_cases.some((r) => r.issue_key === receipt.issue_key && r.run_id === s.run_id)) s.closed_cases.push(receipt);
+      if (!s.attempted_keys.includes(active.issue_key)) s.attempted_keys.push(active.issue_key);
+      s.phase = "closed";
+      s.active_case = null;
+      s.checkpoint = null;
+    }
+  }
   return s;
 }
 
@@ -178,7 +195,7 @@ export function closeActiveCase(s: State, verdict: "SKIPPED" | "BLOCKED" | "VERI
   s.phase = "closed";
   s.active_case = null;
   s.checkpoint = null;
-  record(s, "case_closed", { verdict, reason: reason.slice(0, 200) }, true);
+  record(s, "case_closed", { issue_key: c.issue_key, attempt: c.attempt, verdict, reason: reason.slice(0, 200) }, true);
 }
 
 /** Idempotency journal for side-effecting steps: one operation per (run, issue, attempt, node). */

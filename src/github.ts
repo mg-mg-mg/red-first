@@ -59,6 +59,7 @@ export function checkout(dir: string, origin: string, token = "") {
     head: (): string => git("rev-parse", "HEAD"),
     exists: (path: string): boolean => existsSync(join(dir, path)),
     read: (path: string): string => readFileSync(join(dir, path), "utf8"),
+    bytes: (path: string): Buffer => readFileSync(join(dir, path)),
     /** Local changes as "status path" rows (`git status --porcelain -z`). */
     changes(): Change[] {
       const raw = git("status", "--porcelain", "-z", "--untracked-files=all").split("\0");
@@ -73,6 +74,14 @@ export function checkout(dir: string, origin: string, token = "") {
     reset(): void {
       git("checkout", "--", ".");
       git("clean", "-fd");
+    },
+    /** After a restart: put the local branch back at its pushed remote tip, if it was pushed. */
+    restore(branch: string): boolean {
+      const tips = remote(branch);
+      if (tips === null) return false;
+      git("fetch", "--no-tags", origin, "refs/heads/" + branch);
+      git("checkout", "-q", "-B", branch, "FETCH_HEAD");
+      return true;
     },
     ensureBranch(branch: string, base: string): void {
       clean();
@@ -187,9 +196,17 @@ export function github(repo: string, token: string, request: typeof fetch = fetc
     /** Result of the required SonarQube check run on an exact commit. */
     async check(head: string): Promise<{ check: string | null; url: string | null }> {
       const data = (await api("/commits/" + head + "/check-runs?" + new URLSearchParams({ check_name: checkName() }))) as {
-        check_runs?: { name: string; head_sha: string; status: string; conclusion: string | null; html_url?: string }[];
+        check_runs?: {
+          name: string;
+          head_sha: string;
+          status: string;
+          conclusion: string | null;
+          html_url?: string;
+          app?: { slug?: string } | null;
+        }[];
       };
-      const runs = (data.check_runs ?? []).filter((x) => x.name === checkName() && x.head_sha === head);
+      const appSlug = process.env["SONAR_CHECK_APP"] ?? "sonarqubecloud";
+      const runs = (data.check_runs ?? []).filter((x) => x.name === checkName() && x.head_sha === head && x.app?.slug === appSlug);
       const run = runs.length === 1 ? runs[0] : undefined;
       return {
         check: run?.status === "completed" ? String(run.conclusion) : null,

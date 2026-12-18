@@ -16,7 +16,7 @@ import {
   type Case,
   type State,
 } from "./state.js";
-import { now as isoNow, receipt, validateReceipt } from "./verify.js";
+import { gated, now as isoNow, receipt, requireFact, sha, validateReceipt } from "./verify.js";
 import { runCaseWorkflow, type Ports } from "./workflow.js";
 import type { AgentWorkflowCheckpoint, ModelProvider } from "@future-agi/omega-core";
 
@@ -122,6 +122,11 @@ async function pollGate(s: State, ports: Ports): Promise<void> {
   if (c === null || c.evidence.pr_number === null || c.evidence.head_sha === null) return;
   const now = ports.clock();
   const deadline = s.gate_deadline !== null ? Date.parse(s.gate_deadline) : now.getTime() + 45 * 60_000;
+  if (now.getTime() > deadline) {
+    record(s, "gate_checked", { pr_number: c.evidence.pr_number, outcome: "timeout" }, true);
+    closeActiveCase(s, "BLOCKED", "SonarQube gate did not pass before the gate deadline");
+    return;
+  }
   const pr = await ports.github.head(c);
   const check = await ports.github.check(pr.head_sha);
   const gate = await ports.sonar.gate(pr.pr_number);
@@ -139,11 +144,6 @@ async function pollGate(s: State, ports: Ports): Promise<void> {
     closeActiveCase(s, "BLOCKED", "SonarQube gate or required check failed on the PR head");
     return;
   }
-  if (now.getTime() > deadline) {
-    record(s, "gate_checked", { ...record_, outcome: "timeout" }, true);
-    closeActiveCase(s, "BLOCKED", "SonarQube gate did not pass before the gate deadline");
-    return;
-  }
   record(s, "gate_checked", { ...record_, outcome: "pending" }, true);
   s.next_poll_at = new Date(now.getTime() + 60_000).toISOString();
 }
@@ -151,11 +151,14 @@ async function pollGate(s: State, ports: Ports): Promise<void> {
 async function mergeCase(s: State, ports: Ports): Promise<void> {
   const c = s.active_case;
   if (c === null || c.evidence.pr_number === null || c.evidence.head_sha === null) return;
+  requireFact(gated(c.evidence), "Gate evidence is incomplete; refusing to merge");
   const pr = await ports.github.head(c);
+  requireFact(pr.head_sha === c.evidence.head_sha, "PR head moved since the gate passed");
   if (pr.merged !== null) {
     c.evidence.merged_sha = pr.merged;
   } else {
     const merged = await ports.github.merge(c);
+    requireFact(sha(merged), "Merge returned no commit");
     c.evidence.merged_sha = merged;
   }
   c.evidence.timestamps["merged"] = ports.clock().toISOString();
@@ -171,8 +174,9 @@ async function confirmCase(s: State, ports: Ports): Promise<void> {
   const merged = c.evidence.merged_sha;
   const remoteMain = ports.target.main();
   const analysis = await ports.sonar.analysis();
-  const includesMerge = remoteMain === merged || ports.target.includes(remoteMain, merged);
-  const fresh = analysis !== null && (analysis.sha === merged || (analysis.sha === remoteMain && includesMerge));
+  // The merge must really be part of main (containment), and the latest main analysis must cover it.
+  const containsMerge = remoteMain === merged || ports.target.includes(remoteMain, merged);
+  const fresh = analysis !== null && containsMerge && (analysis.sha === merged || analysis.sha === remoteMain);
   if (!fresh) {
     s.next_poll_at = new Date(ports.clock().getTime() + 60_000).toISOString();
     record(s, "main_check", { fresh: false, merged_sha: merged }, true);
@@ -192,7 +196,9 @@ async function runWorkflowTick(s: State, ports: Ports, deps: ShiftDeps): Promise
   const c0 = s.active_case;
   if (c0 === null) return;
   if (s.checkpoint !== null) {
-    record(s, "resumed", { phase: s.checkpoint.phase, superstep: s.checkpoint.superstep, completed: s.checkpoint.completedNodeIds.join(","), next: s.checkpoint.nextNodeIds.join(",") }, true);
+    // A fresh worker has an empty target checkout: restore the pushed branch before resuming.
+    const restored = ports.target.restore(c0.branch);
+    record(s, "resumed", { phase: s.checkpoint.phase, superstep: s.checkpoint.superstep, completed: s.checkpoint.completedNodeIds.join(","), next: s.checkpoint.nextNodeIds.join(","), target_restored: restored }, true);
   }
   const res = await runCaseWorkflow({
     state: s,
@@ -282,12 +288,12 @@ export async function cmdShift(args: string[], deps: ShiftDeps = {}): Promise<nu
         finalize(s, ports);
         break;
       }
-      const before = JSON.stringify([s.phase, s.active_case?.phase ?? null, s.closed_cases.length, s.attempted_keys.length, s.seq]);
+      const shape = (): string => JSON.stringify([s.phase, s.active_case?.phase ?? null, s.closed_cases.length, s.attempted_keys.length, s.checkpoint?.superstep ?? -1]);
+      const before = shape();
       await advance(s, ports, deps);
       save(s);
       if (flag(args, "--tick")) break;
-      const after = JSON.stringify([s.phase, s.active_case?.phase ?? null, s.closed_cases.length, s.attempted_keys.length]);
-      if (before === after) await sleep(5_000);
+      if (before === shape()) await sleep(5_000);
     }
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e);

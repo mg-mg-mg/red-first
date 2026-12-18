@@ -35,8 +35,6 @@ export async function runFocused(dir: string, file: string): Promise<{ exit: num
 export async function runSuite(dir: string, command: string): Promise<{ exit: number; pass: number; fail: number }> {
   const out = await runProcess("/bin/sh", ["-c", command], dir, 300_000);
   const tap = parseTap(out.stdout);
-  if (tap.total === 0) {
-    return { exit: out.exit, pass: out.exit === 0 ? 1 : 0, fail: out.exit === 0 ? 0 : 1 };
-  }
+  // No recognised test results means no positive evidence; callers require pass > 0.
   return { exit: out.exit, pass: tap.pass, fail: tap.fail };
 }

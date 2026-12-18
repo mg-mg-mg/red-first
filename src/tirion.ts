@@ -41,6 +41,7 @@ export async function runTirion(dir: string, prompt: string, seconds: number): P
     PATH: process.env["PATH"],
     HOME: process.env["HOME"],
     TIRION_API_KEY: process.env["TIRION_API_KEY"],
+    MODEL_API_KEY: process.env["MODEL_API_KEY"],
     ...(process.env["RED_FIRST_TEST_MODE"] !== undefined ? { RED_FIRST_TEST_MODE: process.env["RED_FIRST_TEST_MODE"] } : {}),
     ...(process.env["RED_FIRST_FIXTURE_DIR"] !== undefined ? { RED_FIRST_FIXTURE_DIR: process.env["RED_FIRST_FIXTURE_DIR"] } : {}),
   };
@@ -82,6 +83,8 @@ export async function runTirion(dir: string, prompt: string, seconds: number): P
     r !== null &&
       r.outcome === "success" &&
       typeof r.final_text === "string" &&
+      typeof r.session_id === "string" &&
+      r.session_id.length > 0 &&
       r.permission_request === undefined &&
       r.usage !== null &&
       typeof r.usage === "object" &&

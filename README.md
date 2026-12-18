@@ -67,6 +67,11 @@ SonarQube Cloud issues
 * Side effects are idempotent: one operation-journal entry per `(run, issue, attempt, node)`; the PR is looked up before
   it is created; the merge is looked up before it is retried; an interrupted Tirion call is reset and retried at most
   twice, never in parallel.
+* The branch is pushed as soon as the test commit exists and again after the fix commit (`write_test`, `write_fix`), so a
+  fresh GitHub Actions worker can restore it with `target.restore(branch)` before resuming from its checkpoint.
+* Every material check is re-asserted at the point of the irreversible action: before merging, the code re-checks the
+  gate evidence (`gated()`), the PR head SHA and the SonarQube check's app provenance (`sonarqubecloud`); after merging,
+  the merge commit must be contained in `main` before the main analysis is trusted.
 * Locally:
 
 ```sh
@@ -117,6 +122,21 @@ npm test
 | `GH_TOKEN` / `GITHUB_TOKEN` | Token for target branches and pull requests. |
 | `SONAR_HOST_URL`, `SONAR_PROJECT_KEY`, `SONAR_TOKEN` | SonarQube Cloud project of the target (token optional for public reads). |
 | `SONAR_CHECK_NAME`, `GATE_TIMEOUT_MIN` | Required check-run name (default `SonarCloud Code Analysis`) and gate deadline (default 45 min). |
+
+## Known limits (stated honestly)
+
+* The four Omega agents only *advise*. The Reproducer's intent is shape-checked (`name`, `stimulus`, `expected`) and the
+  RED classifier proves the assertion shape and expected value — it does not prove that the stimulus exercises the
+  exact behaviour described in the issue. If no such failure appears, the case is SKIPPED or BLOCKED, not repaired.
+* The SonarQube gate is matched on the PR number, and the GitHub check on the exact head SHA + check name + app slug
+  (`sonarqubecloud`); the PR gate response carries no analysis revision, so the two are tied together by the PR head
+  SHA and timing, not by an analysis id.
+* If a worker is killed after `commitAll` but before the operation journal records completion, the interrupted Tirion
+  call is reset and retried once; the rare double-commit window is reported as BLOCKED rather than silently repeated.
+* The 6-hour window is kept by the GitHub Actions schedule (a tick every 15 minutes, `concurrency: night-shift`), not
+  by a resident daemon; the log's timestamps and the Actions history are the evidence.
+* The `verify-run` audit is offline: it checks the state snapshot, log sequence, receipt files (byte-for-byte against
+  state) and the required event chain, not the remote GitHub/SonarQube state again.
 
 ## Built with Tirion · other AI tools
 

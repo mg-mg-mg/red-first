@@ -123,7 +123,9 @@ export function makeOffline(opts: OfflineOptions = {}): Offline {
       ghMerge += 1;
       const pr = prs.get(c.evidence.pr_number ?? -1);
       if (pr === undefined) throw new Error("no PR");
-      lastMerged = "c".repeat(40);
+      // A fast-forward "merge": move origin main to the PR head commit so containment is real.
+      target.git("push", origin, pr.head_sha + ":refs/heads/main");
+      lastMerged = pr.head_sha;
       pr.merged = lastMerged;
       return lastMerged;
     },

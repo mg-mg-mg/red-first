@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { atomic, rows, type State } from "./state.js";
 import { validateReceipt, type Receipt, type Verdict } from "./verify.js";
 
@@ -27,7 +27,11 @@ export function renderReport(s: State): string {
 
   lines.push("## What changed", "");
   const changed = s.closed_cases.filter((c) => c.verdict === "VERIFIED" || c.verdict === "PENDING_VERIFICATION");
-  if (changed.length === 0) lines.push("- Nothing was merged. Every investigated issue is listed under *What I refused to fix*.");
+  const mergedAny = s.closed_cases.some((c) => c.merged_sha !== null);
+  if (changed.length === 0 && !mergedAny) lines.push("- Nothing was merged. Every investigated issue is listed under *What I refused to fix*.");
+  for (const c of s.closed_cases.filter((c) => c.verdict === "BLOCKED" && c.merged_sha !== null)) {
+    lines.push("- **MERGED, then BLOCKED** `" + c.issue_key + "` — PR #" + String(c.pr_number) + " merged (`" + String(c.merged_sha).slice(0, 10) + "…`) — " + c.reason);
+  }
   for (const c of changed) {
     lines.push(
       "- **" + c.verdict + "** `" + c.issue_key + "` (" + c.rule + " in `" + c.file + "`) — PR #" + String(c.pr_number) + " " + (c.pr_url ?? "") +
@@ -94,6 +98,16 @@ export function auditRun(s: State): Audit {
     }
     const path = "runs/receipts/" + c.issue_key + ".json";
     if (!existsSync(path)) problems.push("receipt file missing for " + c.issue_key);
+    else {
+      const saved = JSON.parse(readFileSync(path, "utf8")) as Receipt;
+      if (JSON.stringify(saved) !== JSON.stringify(c)) problems.push("receipt file for " + c.issue_key + " differs from the state snapshot");
+    }
+    const mine = r.filter((x) => x["issue_key"] === c.issue_key && !(x["attempt"] !== undefined && x["attempt"] !== 1));
+    const events = new Set(mine.map((x) => String(x["event"])));
+    const required = c.verdict === "VERIFIED"
+      ? ["issue_selected", "checkpoint_saved", "red_verified", "green_verified", "pr_opened", "gate_checked", "merged", "case_closed"]
+      : ["issue_selected", "case_closed"];
+    for (const e of required) if (!events.has(e)) problems.push("VERIFIED receipt " + c.issue_key + " lacks log event " + e);
   }
   for (const k of s.attempted_keys) if (!keys.has(k)) problems.push("attempted issue " + k + " has no closed receipt");
   const closedEvents = r.filter((x) => x.event === "case_closed").map((x) => String(x["issue_key"]));
