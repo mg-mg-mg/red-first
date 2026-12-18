@@ -142,7 +142,7 @@ export function github(repo: string, token: string, request: typeof fetch = fetc
       }),
     );
   const marker = (c: Case): string => "<!-- red-first " + c.run_id + " " + c.issue_key + " -->";
-  const checkName = (): string => process.env["SONAR_CHECK_NAME"] ?? "SonarQube Cloud";
+  const checkName = (): string => process.env["SONAR_CHECK_NAME"] ?? "SonarCloud Code Analysis";
   function parse(c: Case, p: RawPull): Pull {
     requireFact(
       p.base.repo.full_name === repo &&

@@ -51,7 +51,7 @@ SonarQube Cloud issues
 3. **Source-only fix.** The diff from base to fix must contain exactly the new test file (added) and the issue's source
    file (modified). Anything else is **BLOCKED**.
 4. **Gate before merge.** `publish` pushes a deterministic branch `red-first/<issueKey>` and opens (or finds) exactly
-   one pull request. Each tick polls the GitHub check run `SonarQube Cloud` on the exact head commit **and**
+   one pull request. Each tick polls the GitHub check run `SonarCloud Code Analysis` on the exact head commit **and**
    `GET /api/qualitygates/project_status?projectKey=…&pullRequest=…` → both must be green; then the PR is merged with
    the expected head SHA (branch protection stays on). A failed check/gate or timeout blocks the merge.
 5. **Verified or pending.** After the merge the crew waits for a fresh main analysis and checks the original issue
@@ -116,7 +116,7 @@ npm test
 | `TIRION_CMD`, `TIRION_TIMEOUT_SEC` | Tirion executable (default `tirion`) and per-call budget. |
 | `GH_TOKEN` / `GITHUB_TOKEN` | Token for target branches and pull requests. |
 | `SONAR_HOST_URL`, `SONAR_PROJECT_KEY`, `SONAR_TOKEN` | SonarQube Cloud project of the target (token optional for public reads). |
-| `SONAR_CHECK_NAME`, `GATE_TIMEOUT_MIN` | Required check-run name (default `SonarQube Cloud`) and gate deadline (default 45 min). |
+| `SONAR_CHECK_NAME`, `GATE_TIMEOUT_MIN` | Required check-run name (default `SonarCloud Code Analysis`) and gate deadline (default 45 min). |
 
 ## Built with Tirion · other AI tools
 
