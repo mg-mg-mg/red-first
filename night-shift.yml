@@ -1,0 +1,82 @@
+name: night-shift
+
+on:
+  schedule:
+    # Every 15 minutes. Each tick resumes the same durable Omega workflow from state/.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Shift run id to start or resume (e.g. night-2026-12-21)"
+        required: true
+      max_cases:
+        description: "Maximum issues to investigate in this shift"
+        required: false
+        default: "3"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: night-shift
+  cancel-in-progress: false
+
+jobs:
+  shift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Install Tirion (headless coding agent)
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh -s -- --no-app --no-shell-update
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Write Tirion provider settings (no secrets in the file)
+        run: |
+          mkdir -p "$HOME/.tirion/config"
+          cp config/tirion-settings.toml "$HOME/.tirion/config/user-settings.toml"
+      - name: Resolve active shift
+        id: shift
+        run: |
+          if [ -n "${{ github.event.inputs.run_id }}" ]; then
+            echo "id=${{ github.event.inputs.run_id }}" >> "$GITHUB_OUTPUT"
+          elif [ -f state/active.txt ]; then
+            echo "id=$(cat state/active.txt)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Shift tick
+        if: steps.shift.outputs.id != ''
+        env:
+          TARGET_REPO: ${{ vars.TARGET_REPO }}
+          TEST_CMD: ${{ vars.TEST_CMD }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GH_TOKEN: ${{ secrets.RED_FIRST_TARGET_TOKEN }}
+          TIRION_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          MODEL_BASE_URL: ${{ vars.MODEL_BASE_URL }}
+          MODEL_NAME: ${{ vars.MODEL_NAME }}
+          RED_FIRST_PERSIST: "1"
+          SHIFT_HOURS: "6"
+        run: |
+          extra=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            extra="--max-cases ${{ github.event.inputs.max_cases }}"
+          fi
+          npm run shift -- --run-id "${{ steps.shift.outputs.id }}" --tick $extra
+      - name: Persist state and evidence
+        if: always()
+        run: bash .github/persist.sh || true
+      - name: Upload run evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-shift-runs-${{ github.run_id }}
+          path: runs/
+          if-no-files-found: ignore
