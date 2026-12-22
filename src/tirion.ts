@@ -123,23 +123,31 @@ export async function runTirion(dir: string, prompt: string, seconds: number): P
     tirionDiag({ kind: "invalid_json", stderr_tail: redact(err).slice(-2000), stdout_tail: redact(out).slice(-1000) });
     throw new Refusal("Invalid Tirion JSON");
   }
-  if (!(r !== null && r.outcome === "success")) {
+  const outcomeOk =
+    r !== null &&
+    (r.outcome === "success" ||
+      (typeof r.outcome === "object" && r.outcome !== null && (r.outcome as { status?: unknown }).status === "completed"));
+  if (!outcomeOk) {
     tirionDiag({ kind: "unexpected_outcome", outcome: r === null ? null : r.outcome, stderr_tail: redact(err).slice(-2000), stdout_tail: redact(out).slice(-1000) });
   }
   requireFact(
-    r !== null &&
-      r.outcome === "success" &&
+    outcomeOk &&
       typeof r.final_text === "string" &&
       typeof r.session_id === "string" &&
       r.session_id.length > 0 &&
       r.permission_request === undefined &&
       r.usage !== null &&
       typeof r.usage === "object" &&
-      !Array.isArray(r.usage) &&
-      Object.values(r.usage as Record<string, unknown>).every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0),
+      !Array.isArray(r.usage),
     "Invalid Tirion result",
   );
   const sessionId = id(String(r.session_id));
-  const usage = Object.values(r.usage as Record<string, number>).reduce((a, b) => a + b, 0);
+  const usageObj = r.usage as Record<string, unknown>;
+  const numeric = Object.values(usageObj).every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0);
+  const turn = usageObj["turn"] as { input_tokens?: unknown; output_tokens?: unknown } | undefined;
+  const usage = numeric
+    ? (Object.values(usageObj) as number[]).reduce((a, b) => a + b, 0)
+    : (turn !== undefined && typeof turn.input_tokens === "number" ? turn.input_tokens : 0) +
+      (turn !== undefined && typeof turn.output_tokens === "number" ? turn.output_tokens : 0);
   return { session_id: sessionId, usage };
 }
