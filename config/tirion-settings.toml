@@ -1,16 +1,16 @@
 # Tirion provider profile for the headless Night Shift runner.
 # No secrets live in this file: the key is read from the environment variable MODEL_API_KEY.
 
-[provider_profiles.subq]
+[provider_profiles.fireworks]
 service = "openai_compatible"
 authentication = { primary = { source = "environment", name = "MODEL_API_KEY" } }
-base_url = "https://api.subq.ai/v1"
+base_url = "https://api.fireworks.ai/inference/v1"
 wire_api = "chat"
-default_build_base_model = "subq-savant-1.4"
+default_build_base_model = "accounts/fireworks/models/deepseek-v4p1-flash"
 
 [model_profiles.night]
-provider_profile = "subq"
-base_model = "subq-savant-1.4"
+provider_profile = "fireworks"
+base_model = "accounts/fireworks/models/deepseek-v4p1-flash"
 
 [roles]
 build = "night"
