@@ -34,15 +34,16 @@ export function reproduce(c: Case): string {
     "For SonarQube issue " + c.issue_key + " (rule " + c.rule + "): reproduce the behaviour described as: " +
     c.expected_behavior + "\n" +
     "Expected contract: " + c.contract_reference + "\n" +
-    "Write exactly one file, a node:test regression test with one assert.strictEqual(actual, expected), at the exact path " +
-    testPath + " relative to the repository root (create the folder if missing). The path is fixed: " + testPath +
-    " — never put the test under games/ or any other folder.\n" +
+    "Write one named node:test with one assert.strictEqual(actual, expected) in " + testPath +
+    " only (create the folder if missing). That path is relative to your current working directory (the target checkout): " +
+    "the file must be exactly " + testPath + " — never put the test under games/ or any other folder.\n" +
     "Test name: " + JSON.stringify(c.intent?.name ?? "") + ". Stimulus: " + (c.intent?.stimulus ?? "") +
     ". Expected value: " + JSON.stringify(c.intent?.expected ?? null) + ".\n" +
     "Exercise the real public API of the project. Do not edit source files, tests, configuration or workflows; " +
     "do not skip, mock or stub the behaviour; do not run git.\n" +
-    "Run only `node --test " + testPath + "` to confirm it fails, then stop. Stay inside the repository: " +
-    "do not write outside it (for example under /tmp), do not copy the repository elsewhere, and do not delete any file."
+    "Run only `node --test " + testPath + "` to confirm it fails, then stop. Stay inside your current working directory: " +
+    "do not read or write files in parent directories or outside the checkout (for example /tmp), do not copy the " +
+    "repository elsewhere, and do not delete any file."
   );
 }
 

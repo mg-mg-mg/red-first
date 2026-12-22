@@ -1,4 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkout, github } from "./github.js";
 import { sonar } from "./sonar.js";
 import { runTirion } from "./tirion.js";
@@ -71,7 +73,7 @@ function initState(runId: string, args: string[], clock: () => Date): State {
 
 function makePorts(s: State, deps: ShiftDeps): Ports {
   const token = process.env["GH_TOKEN"] ?? process.env["GITHUB_TOKEN"] ?? "";
-  const dir = process.env["TARGET_DIR"] ?? ".target";
+  const dir = process.env["TARGET_DIR"] ?? join(tmpdir(), "red-first-target");
   const clock = deps.clock ?? (() => new Date());
   const defaults: Ports = {
     sonar: sonar(s.project_key),
