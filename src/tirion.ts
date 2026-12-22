@@ -1,7 +1,30 @@
 import { spawn } from "node:child_process";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { id, type Case } from "./state.js";
 import { Refusal, requireFact } from "./verify.js";
+
+/** Remove credentials from diagnostic text before it is written to runs/tirion-diag.log. */
+function redact(text: string): string {
+  let t = text;
+  for (const name of ["MODEL_API_KEY", "TIRION_API_KEY"]) {
+    const v = process.env[name];
+    if (typeof v === "string" && v.length >= 8) t = t.split(v).join("[redacted]");
+  }
+  return t
+    .replace(/\b(fw_[A-Za-z0-9_-]{6,}|sk-[A-Za-z0-9_-]{6,}|gh[pousr]_[A-Za-z0-9]{6,}|github_pat_[A-Za-z0-9_]+)\b/g, "[redacted]")
+    .replace(/(Bearer\s+)[^\s"']+/gi, "$1[redacted]");
+}
+
+/** Append a redacted diagnostic row when Tirion stops short; never throws. */
+function tirionDiag(entry: Record<string, unknown>): void {
+  try {
+    mkdirSync("runs", { recursive: true });
+    appendFileSync("runs/tirion-diag.log", JSON.stringify({ ts: new Date().toISOString(), ...entry }) + "\n");
+  } catch {
+    // diagnostics must never break a run
+  }
+}
 
 /** Prompt for the Reproducer role: write one failing regression test, touch nothing else. */
 export function reproduce(c: Case): string {
@@ -61,25 +84,38 @@ export async function runTirion(dir: string, prompt: string, seconds: number): P
       "--prompt-permission-mode",
       "fail-on-ask",
     ],
-    { cwd, env, stdio: ["ignore", "pipe", "ignore"], timeout: seconds * 1000, killSignal: "SIGKILL" },
+    { cwd, env, stdio: ["ignore", "pipe", "pipe"], timeout: seconds * 1000, killSignal: "SIGKILL" },
   );
   let out = "";
+  let err = "";
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (chunk: string) => {
     out += chunk;
     if (out.length > 1_000_000) child.kill("SIGKILL");
+  });
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk: string) => {
+    err += chunk;
+    if (err.length > 50_000) err = err.slice(-50_000);
   });
   const code = await new Promise<number | null>((resolve, reject) => {
     child.once("close", resolve);
     child.once("error", () => reject(new Refusal("Tirion launch failed")));
   });
   const errors: Record<number, string> = { 1: "stopped", 2: "malformed", 3: "no session", 75: "connection lost" };
+  if (code !== 0) {
+    tirionDiag({ kind: "exit", code, stderr_tail: redact(err).slice(-3000), stdout_tail: redact(out).slice(-1000) });
+  }
   requireFact(code === 0, "Tirion " + (code === null ? "timeout or signal" : (errors[code] ?? (code >= 130 && code <= 143 ? "interrupted" : "exit " + String(code)))));
   let r: { outcome?: unknown; final_text?: unknown; session_id?: unknown; usage?: unknown; permission_request?: unknown };
   try {
     r = JSON.parse(out) as typeof r;
   } catch {
+    tirionDiag({ kind: "invalid_json", stderr_tail: redact(err).slice(-2000), stdout_tail: redact(out).slice(-1000) });
     throw new Refusal("Invalid Tirion JSON");
+  }
+  if (!(r !== null && r.outcome === "success")) {
+    tirionDiag({ kind: "unexpected_outcome", outcome: r === null ? null : r.outcome, stderr_tail: redact(err).slice(-2000), stdout_tail: redact(out).slice(-1000) });
   }
   requireFact(
     r !== null &&
