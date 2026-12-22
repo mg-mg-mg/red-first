@@ -1,0 +1,31 @@
+{
+  "run_id": "night-2026-12-22b",
+  "issue_key": "AaKKvcIML2ziKe1M2qSa",
+  "rule": "javascript:S7767",
+  "file": "games/moonrabbit-market/game/src/config.js",
+  "issue_url": "https://sonarcloud.io/project/issues?id=mg-mg-mg_red-first-target&open=AaKKvcIML2ziKe1M2qSa",
+  "omega_workflow_id": "workflow_run_319dae6b-6824-476e-93a6-3a76f31c7729",
+  "base_sha": "c6c7bfea5d19a46d4bd7979341e943422961d2b8",
+  "test_path": "tests/red-first-repro/AaKKvcIML2ziKe1M2qSa.test.js",
+  "test_sha256": null,
+  "red_expected_failure": null,
+  "red_exit_code": null,
+  "fix_sha": null,
+  "green_exit_code": null,
+  "suite_result": null,
+  "tirion_session_ids": [],
+  "pr_url": null,
+  "pr_number": null,
+  "head_sha": null,
+  "gate_status": null,
+  "merged_sha": null,
+  "post_merge_issue_status": null,
+  "analysis_url": null,
+  "verdict": "BLOCKED",
+  "reason": "Invalid Tirion result",
+  "timestamps": {
+    "selected": "2026-12-22T02:03:46.953Z",
+    "prepared": "2026-12-22T02:03:59.296Z",
+    "closed": "2026-12-22T02:09:31.181Z"
+  }
+}
