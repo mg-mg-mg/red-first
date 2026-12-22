@@ -179,7 +179,7 @@ verify-run: PASS
 
 | Rubric (100) | Evidence |
 |---|---|
-| **Tirion + SonarQube · 25** | No separate Tirion build-session recording is in this repository; the linked Tirion sessions are the runtime headless sessions that wrote every test and fix (table below). Control-project SonarQube Cloud [`mg-mg-mg_red-first`](https://sonarcloud.io/project/overview?id=mg-mg-mg_red-first): main-branch quality gate **OK** (2026-12-22). Target-project [`mg-mg-mg_red-first-target`](https://sonarcloud.io/project/overview?id=mg-mg-mg_red-first-target): 3 findings fixed (before/after in `runs/receipts/` and the table below); its main gate is **ERROR** — see disclosure 3. |
+| **Tirion + SonarQube · 25** | No separate Tirion build-session recording is in this repository; the linked Tirion sessions are the runtime headless sessions that wrote every test and fix (table below). Control-project SonarQube Cloud [`mg-mg-mg_red-first`](https://sonarcloud.io/project/overview?id=mg-mg-mg_red-first): main-branch quality gate **OK** (2026-12-22). Target-project [`mg-mg-mg_red-first-target`](https://sonarcloud.io/project/overview?id=mg-mg-mg_red-first-target): 4 issues resolved (3 receipt-backed fixes, plus one same-file S7767 closed as a side effect of the SZ fix; before/after in `runs/receipts/` and the table below); its main gate is **ERROR** — see disclosure 3. |
 | **Omega · 25** | Roles and handoffs: `src/workflow.ts` (13-node Omega workflow) · checkpoints: `state/night-2026-12-22d.json` + `checkpoint_saved` rows in `runs/night-shift.log` · SIGKILL replay: `npm run test:crash` 2/2 pass (real git + real `node --test`; a separate live pull-the-plug recording was not made for this run) · unattended window: `runs/night-shift.log` + [Actions history](https://github.com/mg-mg-mg/red-first/actions/workflows/night-shift.yml) — 04:07:34Z → 05:28:46Z so far, cut-off 10:07:34Z (in progress) |
 | **Tools together · 20** | Every code change in a case is a Tirion result (`tirion_session_ids`), every merge required the SonarQube check + PR gate (`gate_status`, `merged_sha`). Each row below traces receipt → PR → check run → PR gate → merge → main issue status. Ungated merges: 0. |
 | **Would a real team run it · 20** | 3 real **VERIFIED** receipts, 1 real **BLOCKED** refusal (run c `SY`, reason "Foreign, stale or closed PR"), 0 SKIPPED; frozen test SHA-256 per receipt; replay `npm run verify-run -- --run-id night-2026-12-22d`; morning report at cut-off (not yet written). |
@@ -231,7 +231,9 @@ SY `workflow_run_e668df30-f696-48d9-8b05-7b3ccfc50392`.
 3. **The target repository is not clean after the shift.** Target main has 2 open SonarQube issues, both TypeScript:
    `AaKKvcISL2ziKe1M2qSb` (`typescript:S5850`, `games/moonrabbit-market/main.ts:80`) and
    `AaKKvcISL2ziKe1M2qSc` (`typescript:S6959`, same file line 117). The scan accepts tracked JavaScript sources only, so
-   they are ineligible and the crew correctly reports `no_work`. Target main quality gate is **ERROR**
+   they are ineligible and the crew correctly reports `no_work`. SonarCloud lists 4 resolved issues on the target: the 3
+   receipt-backed ones above plus `AaKKvcIML2ziKe1M2qSa` (another S7767 in the same `config.js`), which closed as a side
+   effect of the SZ fix and has no receipt of its own. Target main quality gate is **ERROR**
    (`new_reliability_rating` 3, threshold 1; `new_duplicated_lines_density` 3.7%, threshold 3%). The control
    repository's own SonarQube gate is **OK**.
 4. **Cleanup and checks.** A temporary diagnostic workflow (`tirion-diag.yml`) was used to debug the headless Tirion
