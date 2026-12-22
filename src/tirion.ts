@@ -41,7 +41,10 @@ export function reproduce(c: Case): string {
     ". Expected value: " + JSON.stringify(c.intent?.expected ?? null) + ".\n" +
     "Exercise the real public API of the project. Do not edit source files, tests, configuration or workflows; " +
     "do not skip, mock or stub the behaviour; do not run git.\n" +
-    "Run only `node --test " + testPath + "` to confirm it fails, then stop. Stay inside your current working directory: " +
+    "This regression test is expected to FAIL on the current unchanged code: a named assertion failure " +
+    "(ERR_ASSERTION, strictEqual) is the correct result of this step, not an error. Do not try to make it pass. " +
+    "After writing the file, stop without running any command — the harness runs the test itself. " +
+    "Stay inside your current working directory: " +
     "do not read or write files in parent directories or outside the checkout (for example /tmp), do not copy the " +
     "repository elsewhere, and do not delete any file."
   );
