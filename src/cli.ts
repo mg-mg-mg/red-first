@@ -92,9 +92,8 @@ async function pickup(s: State, ports: Ports): Promise<void> {
     record(s, "no_work", { reason: "max-cases reached" });
     return;
   }
-  if (s.candidates.length === 0) {
-    s.candidates = await ports.sonar.scan([...s.attempted_keys]);
-  }
+  // Always refresh the open issues before selecting: an issue fixed by an earlier merge must not be picked again.
+  s.candidates = await ports.sonar.scan([...s.attempted_keys]);
   const cand = s.candidates.find((x) => !s.attempted_keys.includes(x.issue_key));
   if (cand === undefined) {
     record(s, "no_work", { remaining_candidates: 0 }, true);
