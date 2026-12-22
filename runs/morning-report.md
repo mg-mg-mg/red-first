@@ -194,5 +194,5 @@
 ## Proof
 
 - Receipts: `runs/receipts/<issueKey>.json` (one per closed case).
-- Raw log: `runs/night-shift.log` (JSONL, 368 rows).
+- Raw log: `runs/night-shift.log` (JSONL, 369 rows).
 - Replay / audit: `npm run verify-run -- --run-id night-2026-12-22d`.
