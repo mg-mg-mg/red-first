@@ -194,7 +194,11 @@ export function github(repo: string, token: string, request: typeof fetch = fetc
     marker,
     async find(c: Case): Promise<Pull | null> {
       const owner = repo.split("/")[0] ?? "";
-      const list = (await api("/pulls?" + new URLSearchParams({ head: owner + ":" + c.branch, base: "main", state: "all" }))) as RawPull[];
+      const all = (await api("/pulls?" + new URLSearchParams({ head: owner + ":" + c.branch, base: "main", state: "all" }))) as RawPull[];
+      // Only a pull request carrying this run's ownership marker belongs to this investigation.
+      // A closed PR left on the same branch name by an earlier run is not this run's evidence
+      // and must not block a fresh attempt; a closed PR of this run is still rejected by parse().
+      const list = all.filter((p) => typeof p.body === "string" && p.body.includes(marker(c)));
       requireFact(list.length <= 1, "Ambiguous PR");
       const only = list[0];
       return only !== undefined ? parse(c, only) : null;

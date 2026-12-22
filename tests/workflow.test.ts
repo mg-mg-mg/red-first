@@ -161,3 +161,31 @@ test("an issue still OPEN after a fresh main analysis is BLOCKED for human revie
     assert.match(s.closed_cases[0]?.reason ?? "", /human review/);
   });
 });
+
+test("github.find ignores a closed PR left by another run and still rejects this run's closed PR", async () => {
+  const { github } = await import("../src/github.js");
+  const head = "b".repeat(40);
+  const pr = {
+    number: 3,
+    html_url: "https://github.com/mg/fixture/pull/3",
+    state: "closed",
+    merged_at: null,
+    merge_commit_sha: null,
+    mergeable: true,
+    body: "<!-- red-first run-old ISSUE-1 -->",
+    base: { ref: "main", sha: "a".repeat(40), repo: { full_name: "mg/fixture" } },
+    head: { ref: "red-first/ISSUE-1", sha: head, repo: { full_name: "mg/fixture" } },
+  };
+  const list = [{ ...pr }];
+  const request = async () => new Response(JSON.stringify(list), { status: 200, headers: { "content-type": "application/json" } });
+  const gh = github("mg/fixture", "token", request as unknown as typeof fetch);
+  const c = {
+    run_id: "run-new",
+    issue_key: "ISSUE-1",
+    branch: "red-first/ISSUE-1",
+    evidence: { fix_sha: head, head_sha: head },
+  } as unknown as Parameters<typeof gh.find>[0];
+  assert.equal(await gh.find(c), null);
+  list[0] = { ...pr, body: "<!-- red-first run-new ISSUE-1 -->" };
+  await assert.rejects(() => gh.find(c), /Foreign, stale or closed PR/);
+});
