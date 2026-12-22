@@ -1,0 +1,57 @@
+{
+  "run_id": "night-2026-12-22c",
+  "issue_key": "AaKKvFoO0l6d7UvX5Px4",
+  "rule": "javascript:S7767",
+  "file": "games/foglight/game/src/rng.js",
+  "issue_url": "https://sonarcloud.io/project/issues?id=mg-mg-mg_red-first-target&open=AaKKvFoO0l6d7UvX5Px4",
+  "omega_workflow_id": "workflow_run_e52fc541-7f5f-4eb6-a991-fa0973c1e94c",
+  "base_sha": "7b43374cc5cc88feab72049d300bc92911f18299",
+  "test_path": "tests/red-first-repro/AaKKvFoO0l6d7UvX5Px4.test.js",
+  "test_sha256": "dc1bdbcd2c16f375994d937128afc161e40aec1722f4e7e8f354c92b452c46af",
+  "red_expected_failure": {
+    "name": "truncateSeed uses Math.trunc so large finite doubles are not ToInt32-wrapped",
+    "expected": 4294967297,
+    "stimulus": "truncateSeed(2 ** 32 + 1.5)",
+    "actual": 0.6270739405881613,
+    "contract": "SonarQube javascript:S7767 at games/foglight/game/src/rng.js:3"
+  },
+  "red_exit_code": 1,
+  "fix_sha": "35f554d465a996ae7df1439d43f813bf7931bfaf",
+  "green_exit_code": 0,
+  "suite_result": {
+    "command": "node --test",
+    "exit": 0,
+    "pass": 8,
+    "fail": 0
+  },
+  "tirion_session_ids": [
+    "sess_7ae2fb6be67be223",
+    "sess_71377be9c357b257"
+  ],
+  "pr_url": "https://github.com/mg-mg-mg/red-first-target/pull/4",
+  "pr_number": 4,
+  "head_sha": "35f554d465a996ae7df1439d43f813bf7931bfaf",
+  "gate_status": {
+    "status": "OK",
+    "check": "success",
+    "url": "https://github.com/mg-mg-mg/red-first-target/runs/157347086579",
+    "sha": "35f554d465a996ae7df1439d43f813bf7931bfaf"
+  },
+  "merged_sha": "27b62b444238a6cbac0aa1b6ac2e611318726eda",
+  "post_merge_issue_status": "CLOSED",
+  "analysis_url": "https://sonarcloud.io/project/activity?id=mg-mg-mg_red-first-target&selected=b5f67aa1-85b6-4dee-a82b-619efba9de34",
+  "verdict": "VERIFIED",
+  "reason": "Frozen test red on base, green on fix; SonarQube gate passed; issue CLOSED on main",
+  "timestamps": {
+    "selected": "2026-12-22T03:55:19.470Z",
+    "prepared": "2026-12-22T03:55:31.253Z",
+    "test_written": "2026-12-22T03:57:46.537Z",
+    "red_verified": "2026-12-22T03:57:48.668Z",
+    "fix_committed": "2026-12-22T04:00:57.123Z",
+    "green_verified": "2026-12-22T04:00:59.272Z",
+    "pr_opened": "2026-12-22T04:01:02.833Z",
+    "gate_checked": "2026-12-22T04:01:42.417Z",
+    "merged": "2026-12-22T04:01:47.026Z",
+    "closed": "2026-12-22T04:03:30.948Z"
+  }
+}
