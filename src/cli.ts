@@ -217,7 +217,12 @@ async function runWorkflowTick(s: State, ports: Ports, deps: ShiftDeps): Promise
   if (c0 === null) return;
   if (s.checkpoint !== null) {
     // A fresh worker has an empty target checkout: restore the pushed branch before resuming.
-    const restored = ports.target.restore(c0.branch);
+    let restored = ports.target.restore(c0.branch);
+    if (!restored && c0.evidence.base_sha !== null) {
+      // The previous attempt stopped before pushing the branch: recreate it at the pinned base.
+      ports.target.reopen(c0.branch, c0.evidence.base_sha);
+      restored = true;
+    }
     record(s, "resumed", { phase: s.checkpoint.phase, superstep: s.checkpoint.superstep, completed: s.checkpoint.completedNodeIds.join(","), next: s.checkpoint.nextNodeIds.join(","), target_restored: restored }, true);
   }
   const res = await runCaseWorkflow({

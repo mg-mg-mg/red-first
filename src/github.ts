@@ -49,6 +49,14 @@ export function checkout(dir: string, origin: string, token = "") {
     git("fetch", "--no-tags", origin, "refs/heads/main");
     return git("rev-parse", "FETCH_HEAD");
   };
+  const known = (rev: string): boolean => {
+    try {
+      git("rev-parse", "--verify", "--quiet", rev + "^{commit}");
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const remote = (branch: string): string | null => git("ls-remote", origin, "refs/heads/" + branch).split("\t")[0] || null;
   return {
     dir,
@@ -82,6 +90,15 @@ export function checkout(dir: string, origin: string, token = "") {
       git("fetch", "--no-tags", origin, "refs/heads/" + branch);
       git("checkout", "-q", "-B", branch, "FETCH_HEAD");
       return true;
+    },
+    /** After a restart when the branch was never pushed: create it again at the pinned base revision. */
+    reopen(branch: string, base: string): void {
+      requireFact(sha(base), "Invalid base revision");
+      requireFact(remote(branch) === null, "Existing target branch");
+      if (!known(base)) git("fetch", "--no-tags", origin, "refs/heads/main");
+      if (!known(base)) git("fetch", "--no-tags", origin, base);
+      requireFact(known(base), "Pinned base revision is not fetchable");
+      git("checkout", "-q", "-B", branch, base);
     },
     ensureBranch(branch: string, base: string): void {
       clean();

@@ -3,7 +3,7 @@
 // finished work is not repeated and the case still closes cleanly.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cmdVerifyRun } from "../src/cli.js";
@@ -106,4 +106,47 @@ test("pull the plug: SIGKILL mid-repair, restart, no finished step repeats", asy
   } finally {
     process.chdir(oldCwd);
   }
+});
+
+test("pull the plug: SIGKILL mid-test-write, a fresh worker recreates the unpushed branch and finishes", async () => {
+  const o = makeOffline();
+  setOfflineEnv(o, "hang-test");
+  const first = startChild(o);
+  await waitFor(
+    "the child to finish the prepare checkpoint and hang inside the test-writing call",
+    () => {
+      const calls = tirionCalls(o);
+      const statePath = join(o.root, "state", RUN_ID + ".json");
+      if (!calls.some((c) => c.hung === true) || !existsSync(statePath)) return false;
+      const s = JSON.parse(readFileSync(statePath, "utf8")) as {
+        checkpoint: { nextNodeIds: string[] } | null;
+        active_case: { phase: string } | null;
+      };
+      return s.checkpoint !== null && s.checkpoint.nextNodeIds[0] === "write_test" && s.active_case?.phase === "prepared";
+    },
+  );
+  first.child.kill("SIGKILL");
+  assert.equal(await first.exited, null, "the child was killed by a signal");
+
+  // A restarted worker starts with an empty checkout: the target branch was never pushed.
+  rmSync(o.targetDir, { recursive: true, force: true });
+
+  setOfflineEnv(o, "ok");
+  const second = startChild(o);
+  assert.equal(await second.exited, 0, "the restarted shift exits cleanly");
+
+  const s = JSON.parse(readFileSync(join(o.root, "state", RUN_ID + ".json"), "utf8")) as {
+    closed_cases: { verdict: string }[];
+    active_case: unknown;
+  };
+  assert.equal(s.active_case, null);
+  assert.equal(s.closed_cases[0]?.verdict, "VERIFIED");
+
+  const calls = tirionCalls(o);
+  assert.equal(calls.filter((c) => c.step === "test").length, 2, "the interrupted test write is retried once");
+  const log = o.readLog();
+  const count = (e: string) => log.filter((x) => x["event"] === e).length;
+  assert.equal(count("retry_scheduled"), 1);
+  assert.equal(count("case_closed"), 1);
+  assert.ok(log.some((x) => x["event"] === "resumed" && x["target_restored"] === true));
 });

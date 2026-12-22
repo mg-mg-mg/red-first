@@ -54,6 +54,12 @@ if (mode === "hang-fix" && isRepair) {
   await new Promise(() => {});
 }
 
+if (mode === "hang-test" && isReproduce) {
+  logLine({ hung: true });
+  setTimeout(() => {}, 60_000);
+  await new Promise(() => {});
+}
+
 if (isReproduce) {
   if (mode === "skip") {
     writeTest(`import assert from "node:assert/strict";\nimport { test } from "node:test";\n\ntest(${JSON.stringify(testName)}, () => {\n  assert.strictEqual(1, 1);\n});\n`);

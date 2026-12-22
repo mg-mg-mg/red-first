@@ -39,6 +39,16 @@ export function reproduce(c: Case): string {
     "the file must be exactly " + testPath + " — never put the test under games/ or any other folder.\n" +
     "Test name: " + JSON.stringify(c.intent?.name ?? "") + ". Stimulus: " + (c.intent?.stimulus ?? "") +
     ". Expected value: " + JSON.stringify(c.intent?.expected ?? null) + ".\n" +
+    "Use test(" + JSON.stringify(c.intent?.name ?? "") + ", ...) as the only test so the runner reports exactly that name, " +
+    "and compare against the expected value literally in the single assert.strictEqual(actual, expected) call.\n" +
+    "Environment: the harness runs the test with plain Node 22 (node --test " + testPath + "); there is no browser DOM. " +
+    "Browser-only globals (window, document, Path2D, Image, AudioContext, requestAnimationFrame and the like) are undefined. " +
+    "If the module touches such globals while it is imported, define minimal stand-ins on globalThis inside the test body and " +
+    "load the module with a dynamic await import('../../path/to/module.js') after the stand-ins exist — a static top-level import " +
+    "is evaluated before any code in the test file and cannot see them. Use import paths relative to the test file. " +
+    "Stand-ins for missing browser APIs are allowed; do not replace the behaviour under test. " +
+    "The only failure the harness accepts is the named assertion itself: a module-load error (ReferenceError, TypeError at import, " +
+    "syntax error) never counts, so make sure the test body actually reaches assert.strictEqual.\n" +
     "Exercise the real public API of the project. Do not edit source files, tests, configuration or workflows; " +
     "do not skip, mock or stub the behaviour; do not run git.\n" +
     "This regression test is expected to FAIL on the current unchanged code: a named assertion failure " +

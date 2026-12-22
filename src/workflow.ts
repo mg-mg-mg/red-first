@@ -278,7 +278,22 @@ function buildTools(ctx: Ctx, tools: ToolRegistry): void {
             const stop = closeCase(ctx, "SKIPPED", "The regression test passed on the unchanged code: no reproducible failure");
             return { stopped: true, verdict: stop.verdict, reason: stop.reason } as JsonObject;
           }
-          requireFact(kind === "RED", "No matching assertion failure on base (code/operator/expected/frame did not match the intent)");
+          if (kind !== "RED") {
+            const seen =
+              first === undefined
+                ? "no test result"
+                : JSON.stringify({
+                    name: first.name,
+                    pass: first.pass,
+                    skipped: first.skipped === true,
+                    code: first.code ?? null,
+                    operator: first.operator ?? null,
+                    expected: first.expected ?? null,
+                    actual: first.actual ?? null,
+                    frame: (first.frame ?? "").slice(0, 120),
+                  });
+            throw new Refusal("No matching assertion failure on base (exit " + String(run.exit) + ", " + seen + ")");
+          }
           c.evidence.red_exit_code = run.exit;
           c.evidence.red_expected_failure = {
             name: c.intent.name,
