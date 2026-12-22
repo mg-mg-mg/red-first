@@ -16,9 +16,9 @@ Tirion builds the project and writes every proposed test and repair. Omega coord
 | `src/sonar.ts`, `src/github.ts`, `src/tirion.ts` | Injectable service clients and process boundary |
 | `src/verify.ts`, `src/report.ts` | Evidence checks, verdicts, receipts, audit and report |
 | `tests/*.test.ts`, `tests/fixtures/` | Offline unit and recovery tests, fake executable, disposable JS target |
-| `.github/workflows/night-shift.yml`, `.github/workflows/checks.yml` | Scheduled worker and project CI |
+| `.github/workflows/night-shift.yml`, `.github/workflows/night-shift-driver.yml`, `.github/workflows/checks.yml` | Scheduled worker, tick-chain driver and project CI |
 | `state/`, `runs/` | Durable progress and public evidence below |
-| `.target/` | Disposable target checkout, ignored alongside local credentials and scratch files |
+| `.target/` | Disposable target checkout, ignored alongside local credentials and scratch files (the code default for `TARGET_DIR` is now `<os tmpdir>/red-first-target`) |
 | `package.json`, `package-lock.json`, `tsconfig.json`, `.env.example` | Scripts, locked dependencies, strict compiler settings, variable names |
 | `README.md`, `LICENSE`, `spec.md` | Reproduction guide, MIT terms, design |
 
@@ -166,16 +166,20 @@ Exit 0 for successful commands including idle ticks and recorded refusals, 1 for
 
 `.env.example` lists names and safe defaults only. Validate required values per command.
 
-- TARGET_REPO (owner/name), TARGET_DIR (default .target), TEST_CMD (trusted full suite, e.g. node --test game.test.js), SHIFT_HOURS.
-- MODEL_BASE_URL (https://api.subq.ai/v1), MODEL_NAME (subq-savant-1.4), MODEL_API_KEY (locally supplied from SUBQ_API_KEY).
+- TARGET_REPO (owner/name), TARGET_DIR (default `<os tmpdir>/red-first-target`, outside the control repo), TEST_CMD (trusted full suite, e.g. `node --test`), SHIFT_HOURS.
+- MODEL_BASE_URL, MODEL_NAME (code fallback: https://api.subq.ai/v1 and subq-savant-1.4; the 2026-12-22 run set both through repository Actions Variables to Fireworks, model accounts/fireworks/models/deepseek-v4p1-flash — the provider base in config/tirion-settings.toml is https://api.fireworks.ai/inference/v1), MODEL_API_KEY (Tirion receives the same value as TIRION_API_KEY).
 - TIRION_CMD (tirion), GH_TOKEN or GITHUB_TOKEN, SONAR_HOST_URL (https://sonarcloud.io), SONAR_PROJECT_KEY,
   SONAR_TOKEN (optional for public reads). Keep target credentials separate from control-repo write access.
 
 ## 7. GitHub Actions and trust boundaries
 
 - `.github/workflows/night-shift.yml` runs on schedule `*/15 * * * *` and workflow_dispatch with concurrency group
-  `night-shift`, cancel-in-progress false. Dispatch initializes one stable run_id. Scheduled workers load the active ID from state.
-  Never use a per-tick Actions ID as the shift ID. No active shift means exit without creating one.
+  `night-shift`, cancel-in-progress false; it checks out `ref: main` (`fetch-depth: 0`) so every tick works on the newest
+  committed state and a late worker cannot resume a stale checkpoint. In practice ticks are chained by
+  `.github/workflows/night-shift-driver.yml` (`workflow_run` on `night-shift` completed): it reads the active run id from
+  `state/active.txt`, sleeps 480 s and dispatches the next `night-shift.yml` run for that id, and dispatches one final
+  tick once the run's `until` time has passed. Dispatch initializes one stable run_id (workflow_dispatch input, else
+  `state/active.txt`). Never use a per-tick Actions ID as the shift ID. No active shift means exit without creating one.
 - Use ubuntu-latest, Node 22 ≥22.18, npm ci and a pinned, verified Tirion installation with noninteractive authentication.
   Checkout latest durable state and pinned worker code. Run shift with --tick. Restore target from recorded refs and verify hashes.
 - Grant control workflow contents: write for bot persistence only. Use scoped target contents and pull-requests write,
