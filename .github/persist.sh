@@ -11,7 +11,9 @@ push_main() {
       return 0
     fi
     git fetch -q origin main
-    if ! git rebase -q origin/main; then
+    # The runner has no committer identity; pass one to the rebase itself, as the commit below does.
+    if ! git -c user.name="red-first-bot" -c user.email="github-actions[bot]@users.noreply.github.com" \
+      rebase -q origin/main; then
       git rebase --abort || true
       return 1
     fi
