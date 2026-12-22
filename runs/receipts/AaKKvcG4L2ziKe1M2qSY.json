@@ -1,0 +1,57 @@
+{
+  "run_id": "night-2026-12-22d",
+  "issue_key": "AaKKvcG4L2ziKe1M2qSY",
+  "rule": "javascript:S1656",
+  "file": "games/tidegate/game/src/main.js",
+  "issue_url": "https://sonarcloud.io/project/issues?id=mg-mg-mg_red-first-target&open=AaKKvcG4L2ziKe1M2qSY",
+  "omega_workflow_id": "workflow_run_e668df30-f696-48d9-8b05-7b3ccfc50392",
+  "base_sha": "27b62b444238a6cbac0aa1b6ac2e611318726eda",
+  "test_path": "tests/red-first-repro/AaKKvcG4L2ziKe1M2qSY.test.js",
+  "test_sha256": "8ca5a77fc110117681761dfed444d4d465054b5dffc9060ea6fc1eb463b631f1",
+  "red_expected_failure": {
+    "name": "resize updates canvas.width to computed container width",
+    "expected": 800,
+    "stimulus": "Set container.clientWidth to 800, invoke the resize/initialization routine, then read canvas.width",
+    "actual": 0,
+    "contract": "SonarQube javascript:S1656 at games/tidegate/game/src/main.js:261"
+  },
+  "red_exit_code": 1,
+  "fix_sha": "9a01db15330e243a04a363e4a55b47c144598c55",
+  "green_exit_code": 0,
+  "suite_result": {
+    "command": "node --test",
+    "exit": 0,
+    "pass": 9,
+    "fail": 0
+  },
+  "tirion_session_ids": [
+    "sess_707a656450fe41f4",
+    "sess_4df4ff0ed55530b0"
+  ],
+  "pr_url": "https://github.com/mg-mg-mg/red-first-target/pull/5",
+  "pr_number": 5,
+  "head_sha": "9a01db15330e243a04a363e4a55b47c144598c55",
+  "gate_status": {
+    "status": "OK",
+    "check": "success",
+    "url": "https://github.com/mg-mg-mg/red-first-target/runs/157353866499",
+    "sha": "9a01db15330e243a04a363e4a55b47c144598c55"
+  },
+  "merged_sha": "754ea8c3c0763d80d457ca25898783c431ecfcca",
+  "post_merge_issue_status": "CLOSED",
+  "analysis_url": "https://sonarcloud.io/project/activity?id=mg-mg-mg_red-first-target&selected=1dfdc74a-afda-4e94-ac36-0b4a064b5815",
+  "verdict": "VERIFIED",
+  "reason": "Frozen test red on base, green on fix; SonarQube gate passed; issue CLOSED on main",
+  "timestamps": {
+    "selected": "2026-12-22T04:07:37.179Z",
+    "prepared": "2026-12-22T04:07:54.857Z",
+    "test_written": "2026-12-22T04:12:56.363Z",
+    "red_verified": "2026-12-22T04:12:58.978Z",
+    "fix_committed": "2026-12-22T04:14:27.349Z",
+    "green_verified": "2026-12-22T04:14:30.113Z",
+    "pr_opened": "2026-12-22T04:14:34.356Z",
+    "gate_checked": "2026-12-22T04:18:40.337Z",
+    "merged": "2026-12-22T04:18:45.312Z",
+    "closed": "2026-12-22T04:21:03.952Z"
+  }
+}
